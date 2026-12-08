@@ -27,5 +27,7 @@ jobs:
           python3 -I tools/disc/prepare_test.py
       - name: Launcher and runtime library (no game data)
         run: bash build.sh --stages tools,fetch,launcher,runtime-check --jobs 2
+      - name: Linux controller mapping regressions
+        run: python3 -I tools/test/linux-gamepad-mappings.py --runtime engine/runtime/PS2Recomp/ps2xRuntime --compiler /usr/bin/clang++ --output data/test-linux-gamepad
       - name: Linux diagnostic collector
         run: python3 -I tools/test/session_diagnostics.py data/build-linux/launcher/gow-session

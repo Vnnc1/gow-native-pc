@@ -1,0 +1,40 @@
+Use SDL mappings only for connected Linux desktop controllers without a valid GLFW mapping.
+
+diff --git a/PS2Recomp/ps2xRuntime/src/lib/gow_integracion.cpp b/PS2Recomp/ps2xRuntime/src/lib/gow_integracion.cpp
+--- a/PS2Recomp/ps2xRuntime/src/lib/gow_integracion.cpp
++++ b/PS2Recomp/ps2xRuntime/src/lib/gow_integracion.cpp
+@@ -32,6 +32,11 @@
+ #include <cstring>
+ #include <iostream>
+ #include <string>
++#if defined(__linux__) && !defined(__ANDROID__)
++#include <sstream>
++extern "C" const char *glfwGetJoystickGUID(int jid);
++extern "C" int glfwJoystickIsGamepad(int jid);
++#endif
+ 
+ bool tobiichiSticksTeclado(uint8_t (&sticks)[4]); // ps2_pad.cpp (teclado configurable)
+ void gowTrucosInstalar(PS2Runtime &runtime, const std::string &elfPath);
+@@ -426,6 +431,22 @@
+     std::setlocale(LC_CTYPE, "C");
+     if (!IsWindowReady())
+         return;
++#if defined(__linux__) && !defined(__ANDROID__)
++    // GOW-Port: conservar los mapas de GLFW; SDL solo cubre mandos desconocidos.
++    if (const char *raw = std::getenv("GOW_GAMEPAD_MAPPINGS"); raw && *raw) {
++        std::istringstream mappings(raw);
++        for (std::string mapping; std::getline(mappings, mapping);) {
++            bool missing = false, known = false;
++            for (int pad = 0; pad < 16; ++pad)
++                if (const char *guid = glfwGetJoystickGUID(pad);
++                    guid && mapping.starts_with(std::string(guid) + ",")) {
++                    if (glfwJoystickIsGamepad(pad)) known = true;
++                    else missing = true;
++                }
++            if (missing && !known) SetGamepadMappings(mapping.c_str());
++        }
++    }
++#endif
+     const int monitor = GetCurrentMonitor();
+     const int maxWidth = GetMonitorWidth(monitor), maxHeight = GetMonitorHeight(monitor);
+     if (!fullscreen && maxWidth > 0 && maxHeight > 0 && (width > maxWidth || height > maxHeight))
