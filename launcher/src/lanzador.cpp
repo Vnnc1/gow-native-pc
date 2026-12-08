@@ -29,6 +29,10 @@
 #include <cmath>
 #include <utility>
 
+#ifdef Q_OS_LINUX
+#include <SDL.h>
+#endif
+
 namespace
 {
     // XOR of every 32-bit word of the ELF (the CRC PCSX2 identifies games by).
@@ -375,6 +379,19 @@ bool Lanzador::iniciar(const QVariantMap &a, const QVariantMap &entornoMods)
     }
 
     QProcessEnvironment entorno = QProcessEnvironment::systemEnvironment();
+#ifdef Q_OS_LINUX
+    QByteArray mappings;
+    for (int i = 0; i < SDL_NumJoysticks(); ++i)
+        if (char *raw = SDL_GameControllerMappingForDeviceIndex(i)) {
+            QByteArray mapping(raw);
+            SDL_free(raw);
+            // GLFW GUIDs omit SDL's name CRC.
+            mapping.replace(4, 4, "0000");
+            mappings += mapping + '\n';
+        }
+    if (!mappings.isEmpty())
+        entorno.insert(QStringLiteral("GOW_GAMEPAD_MAPPINGS"), QString::fromUtf8(mappings));
+#endif
     for (const auto &[nombre, valor] : kEntornoBase)
         if (!entorno.contains(QLatin1String(nombre)))
             entorno.insert(QLatin1String(nombre), QLatin1String(valor));
